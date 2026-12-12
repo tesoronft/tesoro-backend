@@ -16,4 +16,5 @@ export enum ROLE {
 export enum TreasureScope {
   ALL = 'all',
   MINE = 'mine',
+  AVAILABLE = 'available',
 }
