@@ -67,7 +67,7 @@ jobs:
 
             # Build NestJS
             echo "🏗️ Building NestJS..."
-            npm run build
+            NODE_OPTIONS="--max-old-space-size=512" npm run build
 
             # Add PM2 to PATH
             export PATH=$PATH:/usr/local/bin
