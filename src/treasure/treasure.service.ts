@@ -284,7 +284,9 @@ export class TreasureService {
       if (category) filter.category = new Types.ObjectId(category);
       if (condition) filter.condition = new Types.ObjectId(condition);
 
-      if (query.collected === 'true') {
+      if (scope === TreasureScope.AVAILABLE) {
+        filter.collectedBy = null;
+      } else if (query.collected === 'true') {
         filter.collectedBy = { $ne: null };
       } else if (query.collected === 'false') {
         filter.collectedBy = null;

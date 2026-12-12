@@ -65,7 +65,7 @@ export class GetTreasuresQueryDto {
 
   @IsOptional()
   @IsEnum(TreasureScope, {
-    message: 'scope must be either "mine" or "all"',
+    message: 'scope must be either "mine", "all", or "available"',
   })
   scope?: TreasureScope;
 
