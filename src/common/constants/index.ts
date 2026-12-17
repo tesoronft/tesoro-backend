@@ -17,6 +17,8 @@ export enum TreasureScope {
   ALL = 'all',
   MINE = 'mine',
   AVAILABLE = 'available',
+  /** Every collected treasure in the app, from all users. */
+  COLLECTED = 'collected',
 }
 
 /** Upper bound for a poster's estimated item value (USD) used in totals. */

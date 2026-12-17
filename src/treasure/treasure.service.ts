@@ -279,16 +279,20 @@ export class TreasureService {
         filter.isDisable = { $ne: true };
       }
 
+      const isAppWideCollected = scope === TreasureScope.COLLECTED;
+
       if (scope === TreasureScope.MINE) {
         filter.postedBy = new Types.ObjectId(user._id);
-      } else {
+      } else if (!isAppWideCollected) {
         filter.postedBy = { $ne: new Types.ObjectId(user._id) };
       }
 
       if (category) filter.category = new Types.ObjectId(category);
       if (condition) filter.condition = new Types.ObjectId(condition);
 
-      if (scope === TreasureScope.AVAILABLE) {
+      if (isAppWideCollected) {
+        filter.collectedBy = { $ne: null };
+      } else if (scope === TreasureScope.AVAILABLE) {
         filter.collectedBy = null;
       } else if (query.collected === 'true') {
         filter.collectedBy = { $ne: null };
@@ -460,7 +464,9 @@ export class TreasureService {
         },
       ];
 
+      // The app-wide collected list ignores location.
       const useGeo =
+        !isAppWideCollected &&
         longitude !== undefined &&
         latitude !== undefined &&
         distance !== undefined;
@@ -517,21 +523,39 @@ export class TreasureService {
 
       const pipeline = [
         ...basePipeline,
-        { $sort: { createdAt: -1 } },
+        { $sort: isAppWideCollected ? { collectedAt: -1 } : { createdAt: -1 } },
         { $skip: skip },
         { $limit: limit },
       ];
 
       const countPipeline = [{ $match: filter }, { $count: 'total' }];
 
-      const [treasures, totalResult] = await Promise.all([
+      // Accrued (estimated) value of every collected treasure in the app,
+      // ignoring 0, negative and absurdly high estimates.
+      const totalValuePipeline = [
+        {
+          $match: {
+            ...filter,
+            price: { $gt: 0, $lte: MAX_TREASURE_ESTIMATED_VALUE },
+          },
+        },
+        { $group: { _id: null, totalValue: { $sum: '$price' } } },
+      ];
+
+      const [treasures, totalResult, totalValueResult] = await Promise.all([
         this.treasureModel.aggregate(pipeline),
         this.treasureModel.aggregate(countPipeline),
+        isAppWideCollected
+          ? this.treasureModel.aggregate(totalValuePipeline)
+          : Promise.resolve([]),
       ]);
 
       const total = totalResult[0]?.total || 0;
 
       return {
+        ...(isAppWideCollected && {
+          totalValue: totalValueResult[0]?.totalValue || 0,
+        }),
         treasures,
         pagination: {
           page,
