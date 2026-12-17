@@ -20,7 +20,11 @@ import {
   EnableTreasureDto,
 } from './dto';
 import { User } from 'src/user/schema';
-import { TreasureScope, ROLE } from 'src/common/constants';
+import {
+  TreasureScope,
+  ROLE,
+  MAX_TREASURE_ESTIMATED_VALUE,
+} from 'src/common/constants';
 import { CollectTreasureDto } from './dto';
 import { EmailService } from 'src/email/email.service';
 
@@ -773,21 +777,38 @@ export class TreasureService {
         collectedBy: new Types.ObjectId(userId),
       };
 
-      const [treasures, total] = await Promise.all([
+      const [treasures, total, totalValueAgg] = await Promise.all([
         this.treasureModel
           .find(filter)
-          .select('_id title category collectedAt location photos')
+          .select(
+            '_id title category condition price collectedAt location photos',
+          )
           .populate({ path: 'postedBy', select: 'name email' })
           .populate({ path: 'category', select: 'name' })
+          .populate({ path: 'condition', select: 'name' })
           .sort({ collectedAt: -1 })
           .skip(skip)
           .limit(limit)
           .lean(),
 
         this.treasureModel.countDocuments(filter),
+
+        // Accrued (estimated) value of everything this user collected.
+        // 0, negative and absurdly high estimates are ignored so one bad
+        // entry cannot skew the total.
+        this.treasureModel.aggregate([
+          {
+            $match: {
+              ...filter,
+              price: { $gt: 0, $lte: MAX_TREASURE_ESTIMATED_VALUE },
+            },
+          },
+          { $group: { _id: null, totalValue: { $sum: '$price' } } },
+        ]),
       ]);
 
       return {
+        totalValue: totalValueAgg[0]?.totalValue || 0,
         data: treasures,
         pagination: {
           page,
