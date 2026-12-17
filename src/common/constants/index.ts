@@ -18,3 +18,6 @@ export enum TreasureScope {
   MINE = 'mine',
   AVAILABLE = 'available',
 }
+
+/** Upper bound for a poster's estimated item value (USD) used in totals. */
+export const MAX_TREASURE_ESTIMATED_VALUE = 10000;
